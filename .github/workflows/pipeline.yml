@@ -106,7 +106,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -118,5 +118,18 @@ jobs:
         with:
           path: .
 
+      # GitHub sometimes can't find the uploaded site for a few seconds
+      # ("No artifacts named github-pages"). Try once, wait, then try again.
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::First deploy attempt failed; retrying in 30 seconds."
+          sleep 30
+
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
